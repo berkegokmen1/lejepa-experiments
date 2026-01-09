@@ -1,0 +1,15 @@
+wandb/
+__pycache__
+cmd.txt
+
+.venv/
+.env
+*.log
+.vscode/
+.idea/
+dist/
+build/
+*.egg-info/
+.DS_Store
+
+outputs/

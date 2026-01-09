@@ -1,0 +1,10 @@
+# ViT-S/8 on ImageNet - longer training run
+defaults:
+  - default
+
+epochs: 300
+warmup_epochs: 10
+num_workers: 0
+save_every: 25
+output_dir: /work/berke_gokmen/output/lejepa/vit_s8_imagenet
+run_name: vit_s8_imagenet

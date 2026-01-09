@@ -1,0 +1,13 @@
+# ViT-Base/16 on ImageNet
+defaults:
+  - default
+
+backbone: vit_base_patch16_224
+embed_dim: 768
+epochs: 300
+warmup_epochs: 10
+bs: 128  # smaller batch for larger model
+num_workers: 0
+save_every: 25
+output_dir: /work/berke_gokmen/output/lejepa/vit_b16_imagenet
+run_name: vit_b16_imagenet

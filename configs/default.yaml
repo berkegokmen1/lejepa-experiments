@@ -1,0 +1,39 @@
+# Default LeJEPA configuration
+
+# Model
+backbone: vit_small_patch8_224
+proj_dim: 16
+embed_dim: 512
+img_size: 224
+pretrained: false
+
+# LeJEPA hyperparameters
+lamb: 0.02  # SIGReg weight (1-lamb is invariance weight)
+V: 4        # Number of augmented views
+sigreg_knots: 17
+sigreg_projections: 256
+
+# Training
+epochs: 100
+bs: 256
+lr: 2e-3
+probe_lr: 1e-3
+weight_decay: 0.05
+warmup_epochs: 1
+min_lr: 1e-6
+mixed_precision: true
+gradient_accumulation_steps: 1
+
+# Data
+data_path: /data/imagenet
+num_workers: 0
+
+# Checkpointing
+output_dir: /work/berke_gokmen/output/lejepa
+save_every: 10
+auto_resume: true
+
+# Logging
+wandb_project: LeJEPA
+log_every: 50
+seed: 42

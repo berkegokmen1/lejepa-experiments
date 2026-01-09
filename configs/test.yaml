@@ -1,0 +1,22 @@
+# Quick test configuration
+# For verifying the training pipeline works
+
+defaults:
+  - default
+
+# Training - minimal for testing
+epochs: 2
+bs: 4
+lr: 1e-3
+warmup_epochs: 0
+
+# Less workers for quick test
+num_workers: 2
+
+# Output
+output_dir: /work/berke_gokmen/output/lejepa/test
+save_every: 1
+
+# Logging
+run_name: test_run
+log_every: 10

@@ -1,0 +1,14 @@
+# ViT-Base/16 at 384px resolution
+defaults:
+  - default
+
+backbone: vit_base_patch16_384
+embed_dim: 768
+img_size: 384
+epochs: 300
+warmup_epochs: 10
+bs: 128  # smaller batch for higher resolution
+num_workers: 0
+save_every: 25
+output_dir: /work/berke_gokmen/output/lejepa/vit_b16_384_imagenet
+run_name: vit_b16_384_imagenet
