@@ -174,3 +174,72 @@ def build_dataloaders(
     )
     
     return train_loader, val_loader
+
+
+def build_viz_loader(
+    data_path: str,
+    n_images: int = 10,
+    img_size: int = 224,
+) -> DataLoader:
+    """
+    Build a deterministic visualization dataloader with first N sorted test images.
+    Test folder can be flat (no class subfolders) - just for PCA visualization.
+    
+    Args:
+        data_path: Root path to ImageNet dataset
+        n_images: Number of images to include
+        img_size: Input image size
+    
+    Returns:
+        DataLoader with first N sorted test images
+    """
+    from pathlib import Path
+    from PIL import Image
+    from torchvision.transforms import v2
+    
+    root = Path(data_path)
+    
+    # Try test first, fall back to val
+    if (root / "test").exists():
+        test_dir = root / "test"
+    else:
+        test_dir = root / "val"
+    
+    # Get all image files, sorted for determinism
+    extensions = {'.jpg', '.jpeg', '.png', '.JPEG', '.JPG', '.PNG'}
+    image_paths = sorted([
+        p for p in test_dir.rglob("*") 
+        if p.suffix in extensions
+    ])[:n_images]
+    
+    # Transform
+    transform = v2.Compose([
+        v2.Resize(int(img_size * 256 / 224)),
+        v2.CenterCrop(img_size),
+        v2.ToImage(),
+        v2.ToDtype(torch.float32, scale=True),
+        v2.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+    
+    class SimpleImageDataset(torch.utils.data.Dataset):
+        def __init__(self, paths, transform):
+            self.paths = paths
+            self.transform = transform
+        
+        def __getitem__(self, idx):
+            img = Image.open(self.paths[idx]).convert("RGB")
+            return self.transform(img).unsqueeze(0), 0  # (1, C, H, W), dummy label
+        
+        def __len__(self):
+            return len(self.paths)
+    
+    dataset = SimpleImageDataset(image_paths, transform)
+    
+    return DataLoader(
+        dataset,
+        batch_size=n_images,
+        shuffle=False,
+        drop_last=False,
+        num_workers=0,
+        pin_memory=True,
+    )

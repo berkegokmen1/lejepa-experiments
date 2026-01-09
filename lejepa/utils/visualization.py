@@ -179,8 +179,10 @@ def log_pca_visualizations(
     if not images_collected:
         return
     
-    # Stack images
+    # Stack images and move to model device
     images = torch.cat(images_collected, dim=0)
+    device = next(unwrapped.parameters()).device
+    images = images.to(device)
     
     # Determine patch size from model
     if hasattr(unwrapped.backbone, 'patch_embed'):

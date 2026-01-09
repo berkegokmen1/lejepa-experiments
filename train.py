@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from lejepa.models import ViTEncoder, SIGReg
 from lejepa.models.sigreg import InvarianceLoss
-from lejepa.data import ImageNetDataset
+from lejepa.data import ImageNetDataset, build_viz_loader
 from lejepa.data.imagenet import build_dataloaders
 from lejepa.utils import save_checkpoint, load_checkpoint, get_latest_checkpoint, log_pca_visualizations
 
@@ -98,6 +98,13 @@ def main(cfg: DictConfig):
         num_views=cfg.V,
         img_size=cfg.get("img_size", 224),
         num_workers=cfg.get("num_workers", 8),
+    )
+    
+    # Build visualization loader (first N deterministic test images for PCA)
+    viz_loader = build_viz_loader(
+        data_path=cfg.data_path,
+        n_images=cfg.get("n_vis_images", 10),
+        img_size=cfg.get("img_size", 224),
     )
     
     # Build model
@@ -247,6 +254,41 @@ def main(cfg: DictConfig):
                     "train/lr": scheduler.get_last_lr()[0],
                     "train/step": epoch * len(train_loader) + batch_idx,
                 })
+            
+            # Early eval after first step for quick debugging
+            if epoch == 0 and batch_idx == 0 and cfg.get("early_eval", True):
+                if accelerator.is_main_process:
+                    print("\n[Early eval] Running quick validation after first step...")
+                net.eval()
+                probe.eval()
+                with torch.inference_mode():
+                    early_correct = 0
+                    early_total = 0
+                    for ev_idx, (ev_views, ev_labels) in enumerate(val_loader):
+                        if ev_idx >= 5:  # Only 5 batches for quick check
+                            break
+                        ev_emb, _ = net(ev_views)
+                        ev_logits = probe(ev_emb)
+                        ev_preds = ev_logits.argmax(dim=1)
+                        ev_preds, ev_labels = accelerator.gather_for_metrics((ev_preds, ev_labels))
+                        early_correct += (ev_preds == ev_labels).sum().item()
+                        early_total += ev_labels.size(0)
+                    early_acc = early_correct / early_total if early_total > 0 else 0.0
+                    if accelerator.is_main_process:
+                        print(f"[Early eval] Accuracy on 5 batches: {early_acc*100:.2f}%")
+                        wandb.log({"val/early_accuracy": early_acc, "train/step": 0})
+                        
+                        # Log PCA visualizations for early eval
+                        log_pca_visualizations(
+                            model=net,
+                            dataloader=viz_loader,
+                            accelerator=accelerator,
+                            epoch=-1,  # Use -1 to indicate early eval
+                            n_images=cfg.get("n_vis_images", 10),
+                            img_size=cfg.get("img_size", 224),
+                        )
+                net.train()
+                probe.train()
         
         # Average training metrics
         for key in train_metrics:
@@ -265,7 +307,8 @@ def main(cfg: DictConfig):
                 desc="Validation",
                 disable=not accelerator.is_main_process,
             ):
-                emb = net.get_embeddings(views) if hasattr(accelerator.unwrap_model(net), 'get_embeddings') else net(views)[0]
+                # Get embeddings (use forward to avoid DDP issues)
+                emb, _ = net(views)
                 logits = probe(emb)
                 preds = logits.argmax(dim=1)
                 
@@ -295,10 +338,10 @@ def main(cfg: DictConfig):
                 "val/best_accuracy": best_acc,
             })
             
-            # Log PCA visualizations
+            # Log PCA visualizations (uses deterministic test images)
             log_pca_visualizations(
                 model=net,
-                dataloader=val_loader,
+                dataloader=viz_loader,
                 accelerator=accelerator,
                 epoch=epoch,
                 n_images=cfg.get("n_vis_images", 10),
